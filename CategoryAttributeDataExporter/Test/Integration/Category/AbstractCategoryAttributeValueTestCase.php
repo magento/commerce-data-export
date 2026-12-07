@@ -12,8 +12,9 @@ use Magento\DataExporter\Model\FeedPool;
 use Magento\DataExporter\Test\Integration\DisablesFeedReadinessCheckers;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
+use Magento\Framework\Indexer\IndexerInterface;
+use Magento\Framework\Indexer\IndexerRegistry;
 use Magento\Indexer\Cron\UpdateMview;
-use Magento\Indexer\Model\Indexer;
 use Magento\TestFramework\Helper\Bootstrap;
 
 /**
@@ -45,9 +46,11 @@ abstract class AbstractCategoryAttributeValueTestCase extends \PHPUnit\Framework
     private AdapterInterface $connection;
 
     /**
-     * @var Indexer
+     * @var IndexerInterface
      */
-    private Indexer $indexer;
+    private IndexerInterface $indexer;
+
+    private bool $wasScheduled;
 
     /**
      * @var FeedInterface
@@ -66,7 +69,7 @@ abstract class AbstractCategoryAttributeValueTestCase extends \PHPUnit\Framework
 
         $this->resource = $objectManager->create(ResourceConnection::class);
         $this->connection = $this->resource->getConnection();
-        $this->indexer = $objectManager->create(Indexer::class);
+        $this->indexer = $objectManager->get(IndexerRegistry::class)->get(self::CATEGORY_FEED_INDEXER);
         $this->mViewCron = $objectManager->create(UpdateMview::class);
 
         $objectManager->configure([
@@ -78,8 +81,9 @@ abstract class AbstractCategoryAttributeValueTestCase extends \PHPUnit\Framework
         ]);
         $this->categoryFeed = $objectManager->get(FeedPool::class)->getFeed('categories');
 
-        $this->indexer->load(self::CATEGORY_FEED_INDEXER);
+        $this->wasScheduled = $this->indexer->isScheduled();
         $this->indexer->reindexAll();
+        $this->indexer->setScheduled(true);
     }
 
     /**
@@ -136,6 +140,13 @@ abstract class AbstractCategoryAttributeValueTestCase extends \PHPUnit\Framework
      */
     protected function runMviewCron(): void
     {
+        // Cron normally starts in a separate process with a fresh attribute-code cache.
+        $attributeQuery = Bootstrap::getObjectManager()->get(
+            'Magento\CategoryAttributeDataExporter\Model\Query\Eav\CategoryCustomAttributesQuery'
+        );
+        $property = (new \ReflectionClass($attributeQuery))->getProperty('userDefinedAttributes');
+        $property->setValue($attributeQuery, null);
+
         $this->mViewCron->execute();
     }
 
@@ -145,6 +156,7 @@ abstract class AbstractCategoryAttributeValueTestCase extends \PHPUnit\Framework
     protected function tearDown(): void
     {
         parent::tearDown();
+        $this->indexer->setScheduled($this->wasScheduled);
         $feedTable = $this->connection->getTableName(self::CATEGORY_FEED_TABLE);
         $this->connection->truncateTable($feedTable);
     }

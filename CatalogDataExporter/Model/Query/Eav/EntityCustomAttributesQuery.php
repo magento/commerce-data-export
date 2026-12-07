@@ -51,7 +51,7 @@ class EntityCustomAttributesQuery
     /**
      * @var array
      */
-    private array $userDefinedAttributes;
+    private ?array $userDefinedAttributes = null;
 
     /**
      * Parameter order keeps positional backward compatibility with the former

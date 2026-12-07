@@ -7,6 +7,24 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
 
+    <type name="Magento\Eav\Model\ReservedAttributeChecker">
+        <arguments>
+            <argument name="validators" xsi:type="array">
+                <item name="catalog_category" xsi:type="array">
+                    <item name="category_reserved_attribute_codes" xsi:type="object">Magento\CategoryAttributeDataExporter\Model\Category\ReservedAttributeCheckerAdapter</item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CategoryAttributeDataExporter\Model\Category\ReservedAttributeList">
+        <arguments>
+            <argument name="categoryModel" xsi:type="string">Magento\Catalog\Model\Category</argument>
+            <argument name="reservedAttributes" xsi:type="array">
+                <item name="parent" xsi:type="string">parent</item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- Category Attributes feed -->
     <virtualType name="Magento\CategoryAttributeDataExporter\Model\Indexer\CategoryAttributeFeedIndexMetadata" type="Magento\DataExporter\Model\Indexer\FeedIndexMetadata">
         <arguments>
@@ -61,9 +79,6 @@
             <argument name="metadataQuery" xsi:type="object">Magento\CategoryAttributeDataExporter\Model\Query\Eav\CategoryAttributeMetadataQuery</argument>
             <argument name="formatter" xsi:type="object">Magento\CatalogDataExporter\Model\Provider\Product\Formatter\MetadataFormatter</argument>
             <argument name="attributeType" xsi:type="string">catalog_category</argument>
-            <argument name="excludeAttributes" xsi:type="array">
-                <item name="automatic_sorting" xsi:type="string">automatic_sorting</item>
-            </argument>
         </arguments>
     </virtualType>
 

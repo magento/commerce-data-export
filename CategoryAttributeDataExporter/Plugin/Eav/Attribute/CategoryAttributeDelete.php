@@ -12,7 +12,7 @@ use Magento\CatalogDataExporter\Model\Eav\AttributeDeleteResync;
 
 /**
  * Plugin that triggers {@see AttributeDeleteResync} (configured for categories via di.xml)
- * before an EAV attribute is deleted, to keep the categories feed in sync.
+ * after an EAV attribute deletion commits, to keep the categories feed in sync.
  */
 class CategoryAttributeDelete
 {
@@ -24,12 +24,14 @@ class CategoryAttributeDelete
     }
 
     /**
-     * Delegate to the configured resync service before the attribute is deleted.
+     * Capture affected categories and schedule their update after deletion commits.
      *
      * @param Attribute $attribute
+     * @param callable $proceed
+     * @return Attribute
      */
-    public function beforeDelete(Attribute $attribute): void
+    public function aroundDelete(Attribute $attribute, callable $proceed): Attribute
     {
-        $this->categoryAttributeDeleteResync->beforeDelete($attribute);
+        return $this->categoryAttributeDeleteResync->executeDelete($attribute, $proceed);
     }
 }

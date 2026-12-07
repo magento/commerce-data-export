@@ -13,6 +13,7 @@ use Magento\DataExporter\Model\Logging\CommerceDataExportLoggerInterface;
 use Magento\DataExporter\Service\IndexInvalidationManager;
 use Magento\Eav\Model\Config as EavConfig;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\EntityManager\MetadataPool;
 use Magento\Framework\Indexer\IndexerRegistry;
 use Magento\Store\Model\Store;
@@ -27,6 +28,9 @@ use Magento\Store\Model\Store;
  * long-running operation, so this works in 2 modes:
  * - invalidate the feed indexer if the amount of affected entities exceeds the configured threshold
  * - add affected entities to the changelog for partial reindex otherwise
+ *
+ * Affected IDs are captured before deletion removes the attribute values. Notifications are
+ * published only after the deletion commits, so a concurrent cron cannot consume them too early.
  *
  * Entity specifics (entity interface, feed metadata, invalidation event name) are injected via
  * DI. Configured for products and categories via separate virtual types (see di.xml); the
@@ -67,60 +71,118 @@ class AttributeDeleteResync
     }
 
     /**
-     * Schedule affected entities for reindex when an EAV attribute is deleted.
+     * Delete an attribute and schedule affected entities after the deletion commits.
      *
      * @param Attribute $attribute
+     * @param callable $proceed
+     * @return Attribute
      */
-    public function beforeDelete(Attribute $attribute): void
+    public function executeDelete(Attribute $attribute, callable $proceed): Attribute
     {
-        if (!$this->isTargetEntityAttribute($attribute)) {
-            return;
+        if (!$this->isTargetEntityAttribute($attribute) || $attribute->isStatic()) {
+            return $proceed();
         }
 
         $indexer = $this->indexerRegistry->get((string) $this->feedMetadata->getIndexerId());
         if (!$indexer->isScheduled()) {
-            return;
+            return $proceed();
         }
 
-        if ($attribute->isStatic()) {
-            // only user defined and some system attributes supported for the feed.
-            return;
-        }
-        $attributeCode = $attribute->getAttributeCode();
+        $resource = $attribute->getResource();
+        $connection = $resource->getConnection();
+        $attributeCode = (string)$attribute->getAttributeCode();
+        $entityIds = [];
         try {
-            $connection = $this->resourceConnection->getConnection('indexer');
-            $metadata = $this->metadataPool->getMetadata($this->entityInterface);
-            $linkField = $metadata->getLinkField();
-            $query = $connection->select()
-                ->from(['attribute' => $attribute->getBackendTable()], [])
-                ->where('attribute.attribute_id=?', $attribute->getId())
-                ->where('attribute.store_id=?', Store::DEFAULT_STORE_ID);
+            $entityIds = $this->getAffectedEntityIds($attribute, $connection);
+            $invalidate = count($entityIds) > $this->maxEntitiesPerInsert;
+        } catch (\Throwable $e) {
+            $this->logSchedulingError($attributeCode, $e);
+            $invalidate = true;
+        }
 
-            $countQuery = clone $query;
-            $countQuery->columns('count(1)');
-            if ($connection->fetchOne($countQuery) > $this->maxEntitiesPerInsert) {
+        $result = $proceed();
+        if ($entityIds === [] && !$invalidate) {
+            return $result;
+        }
+
+        $callback = function () use ($entityIds, $invalidate, $attributeCode): void {
+            $this->scheduleResync($entityIds, $invalidate, $attributeCode);
+        };
+        if ($connection->getTransactionLevel() > 0) {
+            $resource->addCommitCallback($callback);
+        } else {
+            $callback();
+        }
+        return $result;
+    }
+
+    /**
+     * Capture a bounded list while the attribute values still exist.
+     *
+     * @param Attribute $attribute
+     * @param AdapterInterface $connection
+     * @return array
+     * @throws \Exception
+     */
+    private function getAffectedEntityIds(Attribute $attribute, AdapterInterface $connection): array
+    {
+        $linkField = $this->metadataPool->getMetadata($this->entityInterface)->getLinkField();
+        $query = $connection->select()
+            ->distinct()
+            ->from(['attribute' => $attribute->getBackendTable()], [])
+            ->where('attribute.attribute_id=?', $attribute->getId())
+            ->where('attribute.store_id=?', Store::DEFAULT_STORE_ID)
+            ->joinInner(
+                ['entity' => $this->resourceConnection->getTableName($this->feedMetadata->getSourceTableName())],
+                \sprintf('attribute.%1$s = entity.%1$s', $linkField),
+                ['entity.entity_id']
+            )
+            ->limit($this->maxEntitiesPerInsert + 1);
+        return $connection->fetchCol($query);
+    }
+
+    /**
+     * Publish captured IDs or invalidate the indexers only after successful commit.
+     *
+     * @param array $entityIds
+     * @param bool $invalidate
+     * @param string $attributeCode
+     */
+    private function scheduleResync(array $entityIds, bool $invalidate, string $attributeCode): void
+    {
+        try {
+            if ($invalidate) {
                 $this->invalidationManager->invalidate($this->invalidationEvent);
             } else {
-                $query->joinInner(
-                    ['entity' => $this->resourceConnection->getTableName($this->feedMetadata->getSourceTableName())],
-                    \sprintf('attribute.%1$s = entity.%1$s', $linkField),
-                    ['entity.entity_id']
-                );
-                $connection->query($query->insertFromSelect(
+                $indexer = $this->indexerRegistry->get((string)$this->feedMetadata->getIndexerId());
+                $connection = $this->resourceConnection->getConnection('indexer');
+                $connection->insertArray(
                     $this->resourceConnection->getTableName($indexer->getView()->getChangelog()->getName()),
-                    ['entity_id']
-                ));
+                    ['entity_id'],
+                    array_map(static fn ($entityId): array => [$entityId], $entityIds)
+                );
             }
         } catch (\Throwable $e) {
-            $this->logger->error(
-                sprintf(
-                    'CDE03-06 Feed sync scheduling error on attribute "%s" deletion. Run full resync. Error: %s',
-                    $attributeCode,
-                    $e->getMessage()
-                ),
-                ['exception' => $e]
-            );
+            $this->logSchedulingError($attributeCode, $e);
         }
+    }
+
+    /**
+     * Report a scheduling failure without hiding an exception from the deletion itself.
+     *
+     * @param string $attributeCode
+     * @param \Throwable $exception
+     */
+    private function logSchedulingError(string $attributeCode, \Throwable $exception): void
+    {
+        $this->logger->error(
+            sprintf(
+                'CDE03-06 Feed sync scheduling error on attribute "%s" deletion. Run full resync. Error: %s',
+                $attributeCode,
+                $exception->getMessage()
+            ),
+            ['exception' => $exception]
+        );
     }
 
     /**

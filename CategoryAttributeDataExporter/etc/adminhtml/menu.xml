@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright 2026 Adobe
+ * All Rights Reserved.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Magento_CategoryAttributeDataExporter::category_attributes" title="Category" translate="title" module="Magento_CategoryAttributeDataExporter" sortOrder="35" parent="Magento_Backend::stores_attributes" action="catalog/category_attribute/" resource="Magento_CategoryAttributeDataExporter::category_attributes"/>
+    </menu>
+</config>

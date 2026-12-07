@@ -11,8 +11,8 @@ use Magento\Catalog\Model\ResourceModel\Eav\Attribute;
 use Magento\CatalogDataExporter\Model\Eav\AttributeDeleteResync;
 
 /**
- * Plugin that triggers {@see AttributeDeleteResync} (configured for products via di.xml) before
- * an EAV attribute is deleted, to keep the products feed in sync.
+ * Plugin that triggers {@see AttributeDeleteResync} (configured for products via di.xml) after
+ * an EAV attribute deletion commits, to keep the products feed in sync.
  */
 class ProductAttributeDelete
 {
@@ -24,12 +24,14 @@ class ProductAttributeDelete
     }
 
     /**
-     * Delegate to the configured resync service before the attribute is deleted.
+     * Capture affected products and schedule their update after deletion commits.
      *
      * @param Attribute $attribute
+     * @param callable $proceed
+     * @return Attribute
      */
-    public function beforeDelete(Attribute $attribute): void
+    public function aroundDelete(Attribute $attribute, callable $proceed): Attribute
     {
-        $this->productAttributeDeleteResync->beforeDelete($attribute);
+        return $this->productAttributeDeleteResync->executeDelete($attribute, $proceed);
     }
 }

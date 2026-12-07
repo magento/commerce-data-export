@@ -11,8 +11,11 @@
             <module name="Magento_DataExporter"/>
             <module name="Magento_CatalogDataExporter"/>
             <module name="Magento_Catalog"/>
+            <module name="Magento_Backend"/>
             <module name="Magento_Eav"/>
+            <module name="Magento_Ui"/>
             <module name="Magento_Indexer"/>
+            <module name="Magento_VisualMerchandiser"/>
         </sequence>
     </module>
 </config>

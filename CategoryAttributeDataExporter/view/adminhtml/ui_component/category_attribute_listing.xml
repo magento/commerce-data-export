@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/**
+ * Copyright 2026 Adobe
+ * All Rights Reserved.
+ */
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">category_attribute_listing.category_attribute_listing_data_source</item>
+        </item>
+    </argument>
+    <settings>
+        <buttons>
+            <button name="add">
+                <url path="*/*/new"/>
+                <class>primary</class>
+                <label translate="true">Add New Attribute</label>
+            </button>
+        </buttons>
+        <spinner>category_attribute_columns</spinner>
+        <deps>
+            <dep>category_attribute_listing.category_attribute_listing_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="category_attribute_listing_data_source" component="Magento_Ui/js/grid/provider">
+        <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">attribute_id</param>
+            </storageConfig>
+            <updateUrl path="mui/index/render"/>
+        </settings>
+        <aclResource>Magento_CategoryAttributeDataExporter::category_attributes</aclResource>
+        <dataProvider class="Magento\CategoryAttributeDataExporter\Ui\DataProvider\CategoryAttributeListing" name="category_attribute_listing_data_source">
+            <settings>
+                <requestFieldName>attribute_id</requestFieldName>
+                <primaryFieldName>attribute_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+    <listingToolbar name="listing_top">
+        <settings>
+            <sticky>true</sticky>
+        </settings>
+        <bookmark name="bookmarks"/>
+        <columnsControls name="columns_controls"/>
+        <filters name="listing_filters"/>
+        <paging name="listing_paging"/>
+    </listingToolbar>
+    <columns name="category_attribute_columns">
+        <column name="attribute_id" sortOrder="10">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">ID</label>
+                <sorting>asc</sorting>
+            </settings>
+        </column>
+        <column name="attribute_code" sortOrder="20">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Attribute Code</label>
+            </settings>
+        </column>
+        <column name="frontend_label" sortOrder="30">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Default Label</label>
+            </settings>
+        </column>
+        <column name="frontend_input" component="Magento_Ui/js/grid/columns/select" sortOrder="40">
+            <settings>
+                <options class="Magento\CategoryAttributeDataExporter\Model\Category\Attribute\Source\DataType"/>
+                <filter>select</filter>
+                <dataType>select</dataType>
+                <label translate="true">Data Type</label>
+            </settings>
+        </column>
+        <actionsColumn name="actions" class="Magento\CategoryAttributeDataExporter\Ui\Component\Listing\Column\Actions" sortOrder="100">
+            <settings>
+                <indexField>attribute_id</indexField>
+            </settings>
+        </actionsColumn>
+    </columns>
+</listing>

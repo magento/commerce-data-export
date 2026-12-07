@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/**
+ * Copyright 2026 Adobe
+ * All Rights Reserved.
+ */
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">category_attribute_form.category_attribute_form_data_source</item>
+        </item>
+        <item name="template" xsi:type="string">templates/form/collapsible</item>
+    </argument>
+    <settings>
+        <buttons>
+            <button name="back" class="Magento\CategoryAttributeDataExporter\Block\Adminhtml\Category\Attribute\Edit\BackButton"/>
+            <button name="delete" class="Magento\CategoryAttributeDataExporter\Block\Adminhtml\Category\Attribute\Edit\DeleteButton"/>
+            <button name="save" class="Magento\CategoryAttributeDataExporter\Block\Adminhtml\Category\Attribute\Edit\SaveButton"/>
+            <button name="save_and_continue" class="Magento\CategoryAttributeDataExporter\Block\Adminhtml\Category\Attribute\Edit\SaveAndContinueButton"/>
+        </buttons>
+        <namespace>category_attribute_form</namespace>
+        <dataScope>data</dataScope>
+        <deps>
+            <dep>category_attribute_form.category_attribute_form_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="category_attribute_form_data_source" component="Magento_Ui/js/form/provider">
+        <settings>
+            <submitUrl path="catalog/category_attribute/save"/>
+        </settings>
+        <aclResource>Magento_CategoryAttributeDataExporter::category_attributes</aclResource>
+        <dataProvider class="Magento\CategoryAttributeDataExporter\Ui\DataProvider\CategoryAttributeForm" name="category_attribute_form_data_source">
+            <settings>
+                <requestFieldName>attribute_id</requestFieldName>
+                <primaryFieldName>attribute_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+    <fieldset name="attribute_properties">
+        <settings>
+            <label translate="true">Attribute Properties</label>
+        </settings>
+        <field name="attribute_id" formElement="hidden">
+            <settings>
+                <dataType>number</dataType>
+                <dataScope>attribute_id</dataScope>
+            </settings>
+        </field>
+        <field name="frontend_label" sortOrder="10" formElement="input">
+            <settings>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                </validation>
+                <dataType>text</dataType>
+                <label translate="true">Default Label</label>
+                <dataScope>frontend_label</dataScope>
+            </settings>
+        </field>
+        <field name="attribute_code" sortOrder="20" formElement="input">
+            <settings>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="validate-code" xsi:type="boolean">true</rule>
+                    <rule name="max_text_length" xsi:type="number">60</rule>
+                </validation>
+                <dataType>text</dataType>
+                <label translate="true">Attribute Code</label>
+                <dataScope>attribute_code</dataScope>
+                <notice translate="true">For internal use. Must be unique, with no spaces. Use lowercase letters, numbers and underscores, starting with a letter.</notice>
+            </settings>
+        </field>
+        <field name="frontend_input" sortOrder="30" formElement="select">
+            <settings>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                </validation>
+                <dataType>text</dataType>
+                <label translate="true">Data Type</label>
+                <dataScope>frontend_input</dataScope>
+            </settings>
+            <formElements>
+                <select>
+                    <settings>
+                        <options class="Magento\CategoryAttributeDataExporter\Model\Category\Attribute\Source\DataType"/>
+                    </settings>
+                </select>
+            </formElements>
+        </field>
+    </fieldset>
+</form>
