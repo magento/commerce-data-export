@@ -768,20 +768,36 @@ class ProductPrice implements DataProcessorInterface
         $discounts = [];
         $priceValueDiscount = $row[$this->priceValueTypesMapping['price_value']] ?? null;
         $percentageValueDiscount = $row[$this->priceValueTypesMapping['percentage_value']] ?? null;
-        if (!empty($priceValueDiscount)) {
-            $qtyGroupPriceValue = explode(',', (string) $priceValueDiscount);
+
+        $percentageQuantities = [];
+        if (!empty($percentageValueDiscount)) {
+            $qtyGroupPricePercentage = explode(',', (string) $percentageValueDiscount);
+            foreach ($qtyGroupPricePercentage as $value) {
+                [$qty] = explode(':', (string) $value, 2);
+                $percentageQuantities[(string)(float)$qty] = true;
+            }
             $this->addGroupedDiscounts(
-                $qtyGroupPriceValue,
-                $this->priceValueTypesMapping['price_value'],
+                $qtyGroupPricePercentage,
+                $this->priceValueTypesMapping['percentage_value'],
                 $discounts
             );
         }
 
-        if (!empty($percentageValueDiscount)) {
-            $qtyGroupPricePercentage = explode(',', (string) $percentageValueDiscount);
+        if (!empty($priceValueDiscount)) {
+            $qtyGroupPriceValue = explode(',', (string) $priceValueDiscount);
+            if ($percentageQuantities) {
+                foreach ($qtyGroupPriceValue as $index => $value) {
+                    [$qty] = explode(':', (string) $value, 2);
+                    // percent discount must always win over price
+                    if (isset($percentageQuantities[(string)(float)$qty])) {
+                        unset($qtyGroupPriceValue[$index]);
+                    }
+                }
+                $qtyGroupPriceValue = array_values($qtyGroupPriceValue);
+            }
             $this->addGroupedDiscounts(
-                $qtyGroupPricePercentage,
-                $this->priceValueTypesMapping['percentage_value'],
+                $qtyGroupPriceValue,
+                $this->priceValueTypesMapping['price_value'],
                 $discounts
             );
         }

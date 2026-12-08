@@ -101,19 +101,13 @@ class CustomerGroupPricesQuery
     private function tierPriceColumns(): array
     {
         return [
-            'price' => $this->resourceConnection->getConnection()->getCheckSql(
-                '`tier`.percentage_value IS NULL',
-                new \Zend_Db_Expr(
-                    'GROUP_CONCAT(CONCAT(`tier`.`qty`, \':\', `tier`.`value`) SEPARATOR \',\')'
-                ),
-                'null'
+            'price' => new \Zend_Db_Expr(
+                'GROUP_CONCAT(CASE WHEN `tier`.`percentage_value` IS NULL '
+                . 'THEN CONCAT(`tier`.`qty`, \':\', `tier`.`value`) END SEPARATOR \',\')'
             ),
-            'percentage' => $this->resourceConnection->getConnection()->getCheckSql(
-                '`tier`.percentage_value IS NULL',
-                'null',
-                new \Zend_Db_Expr(
-                    'GROUP_CONCAT(CONCAT(`tier`.`qty`, \':\', `tier`.`percentage_value`) SEPARATOR \',\')'
-                )
+            'percentage' => new \Zend_Db_Expr(
+                'GROUP_CONCAT(CASE WHEN `tier`.`percentage_value` IS NOT NULL '
+                . 'THEN CONCAT(`tier`.`qty`, \':\', `tier`.`percentage_value`) END SEPARATOR \',\')'
             )
         ];
     }

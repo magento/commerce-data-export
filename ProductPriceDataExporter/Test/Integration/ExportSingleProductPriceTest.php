@@ -12,13 +12,15 @@ use Magento\CatalogRule\Api\Data\RuleInterface;
 use Magento\CatalogRule\Model\Indexer\Rule\RuleProductProcessor;
 use Magento\CatalogRule\Model\ResourceModel\RuleFactory as ResourceRuleFactory;
 use Magento\Framework\App\ResourceConnection;
-use Magento\Indexer\Model\Indexer;
-use Magento\ProductPriceDataExporter\Model\Query\DateWebsiteProvider;
 use Magento\Framework\Exception\CouldNotSaveException;
 use Magento\Framework\Exception\InputException;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Exception\StateException;
+use Magento\Indexer\Model\Indexer;
+use Magento\ProductPriceDataExporter\Model\Query\DateWebsiteProvider;
+use Magento\ProductPriceDataExporter\Test\Fixture\ProductWithDiscountAndFixedTierPrices;
+use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Helper\Bootstrap;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -253,6 +255,41 @@ class ExportSingleProductPriceTest extends AbstractProductPriceTestHelper
         array $expectedSimpleProductWithGroupAndTierPrices
     ): void {
         $this->checkExpectedItemsAreExportedInFeed($expectedSimpleProductWithGroupAndTierPrices);
+    }
+
+    /**
+     * @throws NoSuchEntityException
+     */
+    #[DataFixture(ProductWithDiscountAndFixedTierPrices::class)]
+    public function testExportDiscountWithFixedTierPriceInSameCustomerGroup(): void
+    {
+        $this->checkExpectedItemsAreExportedInFeed([
+            'simple_product_with_discount_and_fixed_tier_prices_base_0' => [
+                'sku' => 'simple_product_with_discount_and_fixed_tier_prices',
+                'type' => 'SIMPLE',
+                'customerGroupCode' => '0',
+                'websiteCode' => 'base',
+                'regular' => 200,
+                'discounts' => null,
+                'deleted' => false,
+            ],
+            'simple_product_with_discount_and_fixed_tier_prices_base_b6589fc6ab0dc82cf12099d1c2d40ab994e8410c' => [
+                'sku' => 'simple_product_with_discount_and_fixed_tier_prices',
+                'type' => 'SIMPLE',
+                'customerGroupCode' => 'b6589fc6ab0dc82cf12099d1c2d40ab994e8410c',
+                'websiteCode' => 'base',
+                'regular' => 200,
+                'discounts' => [['code' => 'group', 'price' => 172.1]],
+                'tierPrices' => [
+                    ['qty' => 10, 'percentage' => 5],
+                    ['qty' => 20, 'price' => 100],
+                    ['qty' => 30, 'price' => 0],
+                    ['qty' => 40, 'percentage' => 100],
+                    ['qty' => 50, 'percentage' => 25],
+                ],
+                'deleted' => false,
+            ],
+        ]);
     }
 
     /**
