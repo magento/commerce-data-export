@@ -17,6 +17,9 @@
     <type name="Magento\InventoryApi\Api\SourceItemsSaveInterface">
         <plugin name="exporter-reindex-feed-on-source-item-update" type="Magento\CatalogInventoryDataExporter\Model\Plugin\SourceItemUpdate" sortOrder="10"/>
     </type>
+    <type name="Magento\InventorySalesApi\Model\ReplaceSalesChannelsForStockInterface">
+        <plugin name="exporter-reindex-feed-on-stock-assignment-change" type="Magento\CatalogInventoryDataExporter\Model\Plugin\StockSalesChannelUpdate"/>
+    </type>
     <type name="Magento\InventoryIndexer\Model\ResourceModel\UpdateIsSalable">
         <plugin name="exporter-reindex-feed-on-stock-status-update" type="Magento\CatalogInventoryDataExporter\Model\Plugin\StockStatusUpdater"/>
     </type>
